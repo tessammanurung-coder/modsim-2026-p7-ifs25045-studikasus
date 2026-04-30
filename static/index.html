@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Generator Soal Ujian — Delcom</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg: #0f1117; --surface: #1a1d27; --card: #22263a;
+            --primary: #3b82f6; --primary-hover: #2563eb; --accent: #f59e0b;
+            --text: #e2e8f0; --muted: #8892a4; --border: #2e3347;
+            --radius: 12px; --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+            --danger: #ef4444; --success: #10b981;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg);
+            color: var(--text); display: flex; flex-direction: column;
+            align-items: center; padding: 2rem 1rem;
+        }
+        header { text-align: center; margin-bottom: 2rem; }
+        header h1 {
+            font-size: 2rem; background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        header p { color: var(--muted); margin-top: 0.5rem; }
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 1.75rem; width: 100%;
+            max-width: 750px; box-shadow: var(--shadow); margin-bottom: 1.5rem;
+        }
+        .card h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; margin-bottom: 1.25rem; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 0.4rem; }
+        input, select {
+            width: 100%; background: var(--card); border: 1px solid var(--border);
+            border-radius: 8px; padding: 0.65rem 0.9rem; color: var(--text); outline: none;
+        }
+        input:focus, select:focus { border-color: var(--primary); }
+        button {
+            width: 100%; background: var(--primary); color: #fff; border: none;
+            border-radius: 8px; padding: 0.75rem; font-weight: 600; cursor: pointer; margin-top: 0.5rem;
+        }
+        button:hover { background: var(--primary-hover); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-danger { background: var(--danger); padding: 0.3rem 0.6rem; font-size: 0.75rem; width: auto; }
+        
+        .question-box {
+            background: var(--card); border-left: 3px solid var(--accent);
+            border-radius: 8px; padding: 1rem; margin-bottom: 1rem;
+            animation: fadeIn 0.3s ease;
+        }
+        .question-box ul { list-style-type: none; margin: 0.8rem 0; padding-left: 0.5rem;}
+        .question-box li { margin-bottom: 0.4rem; color: #cbd5e1; font-size: 0.95rem; }
+        .answer-key { display: inline-block; background: rgba(16, 185, 129, 0.2); color: var(--success); padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.85rem; font-weight: bold;}
+        
+        .history-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+        .history-table th { text-align: left; padding: 0.5rem; color: var(--muted); border-bottom: 1px solid var(--border); }
+        .history-table td { padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); }
+        #status { font-size: 0.85rem; margin-top: 0.6rem; text-align: center; }
+        .empty-state { text-align: center; color: var(--muted); padding: 1.5rem 0; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>📝 AI Pembuat Soal</h1>
+        <p>Hasilkan soal pilihan ganda secara instan untuk latihan</p>
+    </header>
+
+    <div class="card">
+        <h2>Parameter Soal</h2>
+        <div style="display: flex; gap: 1rem;">
+            <div class="form-group" style="flex: 1;">
+                <label>Mata Pelajaran</label>
+                <input type="text" id="subject" placeholder="Misal: Sejarah Indonesia" />
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>Jumlah Soal</label>
+                <input type="number" id="num_questions" min="1" max="10" value="5" />
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Topik Spesifik</label>
+            <input type="text" id="topic" placeholder="Misal: Masa Penjajahan Belanda" />
+        </div>
+        <div class="form-group">
+            <label>Tingkat Kesulitan</label>
+            <select id="difficulty">
+                <option value="Mudah">Mudah (SD/SMP)</option>
+                <option value="Sedang">Sedang (SMA)</option>
+                <option value="Sulit">Sulit (HOTS/Kuliah)</option>
+            </select>
+        </div>
+        
+        <button id="btn-generate" onclick="handleGenerate()">🧠 Buat Soal Sekarang</button>
+        <div id="status"></div>
+    </div>
+
+    <div class="card" id="result-card" style="display:none;">
+        <h2>Hasil Generate Soal</h2>
+        <div id="result-list"></div>
+    </div>
+
+    <div class="card">
+        <h2 style="display:flex; justify-content:space-between; align-items:center;">
+            <span>Riwayat Set Soal</span>
+            <button onclick="loadHistory()" style="width:auto; padding:0.35rem 0.75rem; font-size:0.8rem; margin:0;">↻ Refresh</button>
+        </h2>
+        <div id="history-container"></div>
+    </div>
+
+    <script>
+        const BASE_URL = "";
+
+        function setStatus(msg, color) {
+            const el = document.getElementById("status");
+            el.textContent = msg;
+            el.style.color = color;
+        }
+
+        async function handleGenerate() {
+            const subject = document.getElementById("subject").value.trim();
+            const topic = document.getElementById("topic").value.trim();
+            const difficulty = document.getElementById("difficulty").value;
+            const num_questions = document.getElementById("num_questions").value;
+            const btn = document.getElementById("btn-generate");
+
+            if (!subject || !topic) return setStatus("⚠️ Pelajaran dan topik harus diisi.", "orange");
+
+            btn.disabled = true;
+            setStatus("⏳ Guru AI sedang menyusun soal...", "orange");
+            document.getElementById("result-card").style.display = "none";
+
+            try {
+                const res = await fetch(`${BASE_URL}/questions/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ subject, topic, difficulty, num_questions })
+                });
+
+                if (!res.ok) throw new Error((await res.json()).error);
+                
+                const data = await res.json();
+                renderResults(data.data);
+                setStatus("✅ Soal berhasil dibuat!", "#10b981");
+                loadHistory();
+
+            } catch (err) {
+                setStatus(`❌ Error: ${err.message}`, "#ef4444");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function renderResults(questions) {
+            const list = document.getElementById("result-list");
+            list.innerHTML = questions.map((q, i) => `
+                <div class="question-box">
+                    <p style="font-weight:600; margin-bottom:0.5rem;">${i+1}. ${q.question_text}</p>
+                    <ul>
+                        ${q.options.map(opt => `<li>${opt}</li>`).join('')}
+                    </ul>
+                    <div class="answer-key">Kunci: ${q.answer}</div>
+                </div>
+            `).join('');
+            document.getElementById("result-card").style.display = "block";
+        }
+
+        async function loadHistory() {
+            const container = document.getElementById("history-container");
+            container.innerHTML = `<div class="empty-state">Memuat riwayat...</div>`;
+            try {
+                const res = await fetch(`${BASE_URL}/questions?page=1&per_page=10`);
+                const data = await res.json();
+
+                if (!data.data.length) {
+                    container.innerHTML = `<div class="empty-state">Belum ada soal yang dibuat.</div>`;
+                    return;
+                }
+
+                container.innerHTML = `<table class="history-table">
+                    <thead><tr><th>Mata Pelajaran</th><th>Detail</th><th>Aksi</th></tr></thead>
+                    <tbody>
+                        ${data.data.map(s => `
+                            <tr>
+                                <td><strong>${s.subject}</strong><br><span style="font-size:0.8em;color:var(--muted)">${s.topic}</span></td>
+                                <td>${s.num_questions} Soal - ${s.difficulty}<br><em style="font-size:0.8em;color:var(--muted)">Preview: "${s.preview.substring(0, 30)}..."</em></td>
+                                <td><button class="btn-danger" onclick="deleteSet(${s.id})">Hapus</button></td>
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>`;
+            } catch (err) {
+                container.innerHTML = `<div class="empty-state" style="color:var(--danger)">Gagal memuat.</div>`;
+            }
+        }
+
+        async function deleteSet(id) {
+            if(!confirm("Hapus seluruh set soal ini?")) return;
+            try {
+                await fetch(`${BASE_URL}/questions/${id}`, { method: "DELETE" });
+                loadHistory();
+            } catch (err) { alert("Error menghapus."); }
+        }
+        
+        window.onload = loadHistory;
+    </script>
+</body>
+</html>
